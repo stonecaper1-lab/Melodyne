@@ -119,7 +119,9 @@ class PlaybackService : MediaSessionService() {
         session = s
         QualityMonitor(player) { q -> s.setSessionExtras(q.toBundle()); lastQuality = q.label(); scheduleWidget(player) }.attach()
         Scrobbling(player, scope, ServiceLocator.lastFm).attach()
-        // Keep the Now Playing home-screen widget in step with the player.
+        // Keep the Now Playing home-screen widget in step with the player, but only while the screen is on.
+        screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true
+        registerReceiver(screenReceiver, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })
         player.addListener(object : androidx.media3.common.Player.Listener {
             override fun onEvents(p: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) {
                 if (events.containsAny(
@@ -165,12 +167,24 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    /** Updates the widget soon after any change, and every five seconds while playing so its progress bar keeps moving. */
+    /**
+     * Updates the widget soon after any change, and every ten seconds while playing so its progress bar keeps moving.
+     * While the screen is off nobody can see the widget, so nothing is drawn; it is refreshed the moment the screen comes on.
+     */
     private fun scheduleWidget(p: androidx.media3.common.Player) {
         widgetJob?.cancel()
-        widgetJob = scope.launch { delay(300); pushWidget(p) }
         widgetTick?.cancel()
-        if (p.isPlaying) widgetTick = scope.launch { while (isActive) { delay(if (ServiceLocator.playback.state.value.frugal) 20_000 else 5_000); pushWidget(p) } }
+        if (!screenOn) return
+        widgetJob = scope.launch { delay(300); pushWidget(p) }
+        if (p.isPlaying) widgetTick = scope.launch { while (isActive) { delay(if (ServiceLocator.playback.state.value.frugal) 20_000 else 10_000); pushWidget(p) } }
+    }
+
+    private var screenOn = true
+    private val screenReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            screenOn = intent.action == Intent.ACTION_SCREEN_ON
+            session?.player?.let { scheduleWidget(it) }
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -181,6 +195,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screenReceiver) }
         engine?.release()
         engine = null
         session?.run { player.release(); release() }

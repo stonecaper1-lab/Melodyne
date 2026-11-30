@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.11.2
+- About now shows the name and version once (the card's summary line hides while it is open). The "Stonecaper loves 1509" line is removed.
+- Background battery: every timer that woke the phone for no reason is gone.
+  - The crossfade engine checked every 250 ms for as long as the app was alive, even with crossfade off; it now checks only while music plays and crossfade is on, and its second player is released after each fade (it used to stay alive for good).
+  - The sleep timer ticked every second all day; it now ticks only while a countdown is running.
+  - Scrobbling counted listening time with a once-a-second loop; it now sets a single timer for the moment a song qualifies.
+  - Frugal mode's Auto setting polled every 30 seconds forever; it now waits for the system to announce a network or Battery Saver change, and only while Auto is selected.
+  - The spectrum, the volume readout, the clock and bitrate display, the signal-chain sheet and the Home chain readout all kept running with the screen off, because the screen "still exists" to the app. They now stop whenever the app is not visible, and the audio analysis behind the spectrum stops with them.
+  - The home-screen widget no longer redraws while the screen is off (it refreshes the moment the screen comes on), and every ten seconds instead of five while it is visible.
+  - The update check now runs twice a day instead of four times, and not on a low battery.
+- Memory: the picture cache is capped at 12 MB (it was a quarter of the app's memory), pictures use half-size bitmaps where they have no transparency, and the cache is emptied as soon as the app goes out of sight.
+
 ## v0.11.1
 - The Boodo Khan skin is rebuilt to match the real player, from the reference photographs and the catalogue page, instead of from descriptions. The front face is drawn in the photograph's own proportions: the two diagonal seams at 41.5 degrees, the measured shading across the brushed band, the REW, FF and STOP keys and the green PLAY slider at their true positions, the battery window and red light, every line of printing (the kanji, BOODO KHAN in blue, the Dolby marks, the labels) placed exactly, and the DOL switch. Only the Sony wordmark is replaced, by VINA.
 - The cassette now lies horizontally: the back of the player is shown turned a quarter turn, with the cream reels cut off by the window as on the real unit, turning at the right relative speeds, and the song title on the cassette's label strip. Drag along the window to seek. The top edge shows the headphone jacks and a ribbed volume wheel (drag it to set the phone's volume).

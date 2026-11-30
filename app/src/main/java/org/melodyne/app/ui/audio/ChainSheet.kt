@@ -1,5 +1,6 @@
 package org.melodyne.app.ui.audio
 
+import org.melodyne.app.ui.rememberStarted
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
@@ -52,7 +53,9 @@ fun ChainSheet(onClose: () -> Unit) {
     var chain by remember { mutableStateOf<Chain?>(null) }
     var bit by remember { mutableStateOf<Triple<Int, Int, List<Int>>?>(null) }
     BackHandler(onBack = onClose)
-    LaunchedEffect(ps.quality, pb, eq) {
+    val started by rememberStarted()
+    LaunchedEffect(ps.quality, pb, eq, started) {
+        if (!started) return@LaunchedEffect
         while (true) {
             val name = eq.presetName
             chain = OutputInspector.chain(ctx, ps.quality, pb, eq, name)

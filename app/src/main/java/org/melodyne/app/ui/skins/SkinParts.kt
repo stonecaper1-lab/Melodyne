@@ -1,5 +1,6 @@
 package org.melodyne.app.ui.skins
 
+import org.melodyne.app.ui.rememberStarted
 import android.content.Context
 import android.media.AudioManager
 import androidx.compose.foundation.Canvas
@@ -63,8 +64,11 @@ class LevelFrame(val bands: FloatArray = FloatArray(16), val caps: FloatArray = 
 @Composable
 fun rememberLevels(playing: Boolean): State<LevelFrame> {
     val state = remember { mutableStateOf(LevelFrame()) }
-    DisposableEffect(Unit) { LevelBus.watching = true; onDispose { LevelBus.watching = false } }
-    LaunchedEffect(playing) {
+    val started by rememberStarted()
+    // The analysis in the audio path only runs while a meter is actually on screen.
+    DisposableEffect(started) { LevelBus.watching = started; onDispose { LevelBus.watching = false } }
+    LaunchedEffect(playing, started) {
+        if (!started) return@LaunchedEffect
         val shown = FloatArray(16)
         val caps = FloatArray(16)
         var pl = 0f
@@ -76,8 +80,9 @@ fun rememberLevels(playing: Boolean): State<LevelFrame> {
             }
             pl = maxOf(if (playing) LevelBus.peakL else 0f, pl * 0.9f)
             pr = maxOf(if (playing) LevelBus.peakR else 0f, pr * 0.9f)
-            state.value = LevelFrame(shown.copyOf(), caps.copyOf(), pl, pr)
-            delay(33)
+            val resting = !playing && shown.all { it < 0.002f } && caps.all { it < 0.002f } && pl < 0.002f && pr < 0.002f
+            if (!resting) state.value = LevelFrame(shown.copyOf(), caps.copyOf(), pl, pr)
+            delay(if (resting) 400 else 33)                                     // nothing moving: look only now and then
         }
     }
     return state
@@ -92,7 +97,8 @@ fun rememberSystemVolume(): VolumeControl {
     val am = remember { ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val max = remember { am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
     val level = remember { mutableFloatStateOf(am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max) }
-    LaunchedEffect(Unit) { while (true) { level.floatValue = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max; delay(500) } }
+    val started by rememberStarted()
+    LaunchedEffect(started) { if (started) while (true) { level.floatValue = am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / max; delay(1000) } }
     return remember {
         VolumeControl(level) { f ->
             am.setStreamVolume(AudioManager.STREAM_MUSIC, (f * max).roundToInt().coerceIn(0, max), 0)

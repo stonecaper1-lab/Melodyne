@@ -387,7 +387,7 @@ fun SettingsScreen() {
                 size = 12.sp, color = Amoled.Muted, maxLines = 5,
             )
         }
-        Section("About", aboutSummary, startOpen = s.crash != null) {
+        Section("About", aboutSummary, startOpen = s.crash != null, summaryWhenOpen = false) {
             Txt(
                 "Vina ${BuildConfig.VERSION_NAME}",
                 Modifier.clickable {
@@ -399,7 +399,6 @@ fun SettingsScreen() {
                 size = 15.sp, weight = FontWeight.SemiBold,
             )
             Txt("Free software. No trackers, no ads, no analytics, no accounts.", size = 12.sp, color = Amoled.Muted, maxLines = 3)
-            Txt("Stonecaper loves 1509", size = 13.sp, weight = FontWeight.SemiBold, color = LocalAccent.current)
             s.crash?.let { trace ->
                 Txt("Last crash", Modifier.padding(top = 6.dp), size = 15.sp, weight = FontWeight.SemiBold, color = Amoled.Err)
                 Txt(trace.take(900), size = 11.sp, color = Amoled.Err, maxLines = 14)
@@ -419,7 +418,7 @@ private fun GroupLabel(text: String) {
 
 /** A card that shows only its title and a one-line summary until you tap it. */
 @Composable
-private fun Section(title: String, summary: String, startOpen: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+private fun Section(title: String, summary: String, startOpen: Boolean = false, summaryWhenOpen: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
     var open by rememberSaveable(title) { mutableStateOf(startOpen) }
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), alpha = 0.07f)) {
@@ -429,7 +428,7 @@ private fun Section(title: String, summary: String, startOpen: Boolean = false, 
         ) {
             Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Txt(title, size = 17.sp, weight = FontWeight.Bold, color = LocalAccent.current)
-                Txt(summary, size = 12.sp, color = Amoled.Muted, maxLines = 2)
+                if (summaryWhenOpen || !open) Txt(summary, size = 12.sp, color = Amoled.Muted, maxLines = 2)
             }
             Box(Modifier.rotate(turn)) { Glyph(G.Down, Amoled.Muted, 20.dp) }
         }

@@ -8,6 +8,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.melodyne.app.audio.CrossfadeCurve
@@ -34,12 +36,25 @@ class CrossfadeEngine(
     private var armedFor: String? = null
     private var firedFor: String? = null
     private var ignoreUntil = 0L
+    private var ticker: Job? = null
+
+    /** The 250 ms check only runs while it can matter: the music is playing and crossfade is on. Otherwise nothing wakes up. */
+    private fun syncTicker() {
+        val on = settings.state.value.crossfadeEffective
+        if (main.isPlaying && on) {
+            if (ticker?.isActive != true) ticker = scope.launch { while (isActive) { delay(250); tick() } }
+        } else {
+            ticker?.cancel(); ticker = null
+            if (!on && (fadeJob != null || armedFor != null)) cancel()
+        }
+    }
 
     fun attach() {
-        scope.launch { while (isActive) { delay(250); tick() } }
+        scope.launch { settings.state.map { it.crossfadeEffective }.distinctUntilChanged().collect { syncTicker() } }
         main.addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 if (fadeJob?.isActive == true) tail?.playWhenReady = isPlaying       // pause/resume both together
+                syncTicker()
             }
 
             override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
@@ -56,7 +71,7 @@ class CrossfadeEngine(
 
     val isFading: Boolean get() = fadeJob?.isActive == true
 
-    fun release() { cancel(); tail?.release(); tail = null }
+    fun release() { ticker?.cancel(); ticker = null; cancel() }
 
     private fun tick() {
         val s = settings.state.value
@@ -98,7 +113,8 @@ class CrossfadeEngine(
         fadeJob = scope.launch {
             var elapsed = 0L
             while (isActive) {
-                if (main.isPlaying) elapsed += 40                                      // the fade only moves while audio moves
+                if (!main.isPlaying) { delay(300); continue }                           // paused mid-fade: wait quietly instead of spinning
+                elapsed += 40                                                          // the fade only moves while audio moves
                 val p = (elapsed.toFloat() / fadeMs).coerceIn(0f, 1f)
                 val (incoming, outgoing) = CrossfadeCurve.gains(p, equalPower)
                 main.volume = incoming
@@ -111,7 +127,7 @@ class CrossfadeEngine(
     }
 
     private fun finish() {
-        tail?.let { it.stop(); it.clearMediaItems() }
+        tail?.release(); tail = null                                                   // the second decoder is only kept while a fade needs it
         main.volume = 1f
         armedFor = null
         fadeJob = null
@@ -119,7 +135,7 @@ class CrossfadeEngine(
 
     private fun cancel() {
         fadeJob?.cancel(); fadeJob = null
-        tail?.let { it.stop(); it.clearMediaItems() }
+        tail?.release(); tail = null
         main.volume = 1f
         armedFor = null
     }

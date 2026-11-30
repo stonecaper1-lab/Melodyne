@@ -5,6 +5,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,12 +56,16 @@ class SleepEngine(
     private val crossfading: () -> Boolean,
 ) {
     private var fading = false
+    private var ticker: Job? = null
 
     fun attach() {
         scope.launch {
             timer.state.collect { s ->
                 player.pauseAtEndOfMediaItems = s.endOfSong
                 if (!s.active && fading) { player.volume = 1f; fading = false }          // cancelled mid-fade: bring the volume back
+                // the one-second tick exists only while a timed countdown is running
+                if (s.endAt != null) { if (ticker?.isActive != true) ticker = scope.launch { while (isActive) { tick(); delay(1000) } } }
+                else { ticker?.cancel(); ticker = null }
             }
         }
         player.addListener(object : Player.Listener {
@@ -68,7 +73,6 @@ class SleepEngine(
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && timer.state.value.endOfSong) timer.cancel()
             }
         })
-        scope.launch { while (isActive) { delay(1000); tick() } }
     }
 
     private fun tick() {

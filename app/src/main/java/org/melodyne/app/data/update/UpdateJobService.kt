@@ -40,17 +40,20 @@ class UpdateJobService : JobService() {
 }
 
 object UpdateScheduler {
-    private const val JOB_ID = 7001
+    private const val JOB_ID = 7002                    // 7001 was the old six-hour job; it is cancelled below
+    private const val OLD_JOB_ID = 7001
 
     /** Idempotent: schedules the periodic check once (it survives reboots), or cancels it when notifications are switched off. */
     fun ensure(ctx: Context) {
         val js = ctx.getSystemService(Context.JOB_SCHEDULER_SERVICE) as JobScheduler
+        js.cancel(OLD_JOB_ID)
         if (!ServiceLocator.updates.notifyEnabled) { js.cancel(JOB_ID); return }
         if (js.getPendingJob(JOB_ID) != null) return
         js.schedule(
             JobInfo.Builder(JOB_ID, ComponentName(ctx, UpdateJobService::class.java))
-                .setPeriodic(6L * 3600 * 1000)
+                .setPeriodic(12L * 3600 * 1000)
                 .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setRequiresBatteryNotLow(true)
                 .setPersisted(true)
                 .build(),
         )

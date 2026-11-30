@@ -1,5 +1,6 @@
 package org.melodyne.app.ui.home
 
+import org.melodyne.app.ui.rememberStarted
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -95,10 +96,11 @@ fun HomeScreen(conn: PlayerConnection, onOpenSearch: () -> Unit, onOpenAi: () ->
     var chain by remember { mutableStateOf<Chain?>(null) }
 
     LaunchedEffect(Unit) { vm.refreshPersonal() }
-    LaunchedEffect(pb.audiophile, ps.quality) {
+    val started by rememberStarted()
+    LaunchedEffect(pb.audiophile, ps.quality, started) {
         if (!pb.audiophile) {
             chain = null
-        } else while (true) {
+        } else if (started) while (true) {
             chain = OutputInspector.chain(ctx, ps.quality, pb, ServiceLocator.eq.state.value, "")
             delay(3000)
         }

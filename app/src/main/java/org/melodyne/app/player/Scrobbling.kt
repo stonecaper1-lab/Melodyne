@@ -1,11 +1,11 @@
 package org.melodyne.app.player
 
+import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.melodyne.app.data.lastfm.LastFmClient
 
@@ -20,27 +20,43 @@ class Scrobbling(
 ) {
     private var item: MediaItem? = null
     private var startedAtSec = 0L
-    private var playedMs = 0L
+    private var playedMs = 0L                 // listening time banked from earlier stretches of this song
+    private var playingSince = 0L             // when the current stretch began (0 = not playing)
     private var scrobbled = false
-    private var ticker: Job? = null
+    private var threshold: Job? = null
+    private var retries = 0
 
     fun attach() {
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = begin(mediaItem)
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
-                ticker?.cancel()
-                if (!isPlaying) return
-                if (item == null) begin(player.currentMediaItem)
-                ticker = scope.launch {
-                    while (isActive) {
-                        delay(1_000)
-                        playedMs += 1_000
-                        maybeScrobble()
-                    }
+                if (isPlaying) {
+                    if (item == null) begin(player.currentMediaItem)
+                    playingSince = SystemClock.elapsedRealtime()
+                    arm()
+                } else {
+                    threshold?.cancel(); threshold = null
+                    if (playingSince != 0L) { playedMs += SystemClock.elapsedRealtime() - playingSince; playingSince = 0L }
                 }
             }
         })
+    }
+
+    private fun listenedMs(): Long = playedMs + if (playingSince != 0L) SystemClock.elapsedRealtime() - playingSince else 0L
+
+    /** Sets one timer for the moment the song qualifies, instead of checking every second. */
+    private fun arm() {
+        threshold?.cancel(); threshold = null
+        if (scrobbled) return
+        val dur = durationSec(item)
+        if (dur <= 0) {                                                   // length not known yet: look again shortly, a few times at most
+            if (retries++ < 8) threshold = scope.launch { delay(4_000); arm() }
+            return
+        }
+        if (dur < 30) return
+        val need = minOf(dur * 1000L / 2, 240_000L) - listenedMs()
+        threshold = scope.launch { delay(need.coerceAtLeast(0L)); maybeScrobble() }
     }
 
     private fun durationSec(mi: MediaItem?): Int {
@@ -53,8 +69,12 @@ class Scrobbling(
     private fun begin(mi: MediaItem?) {
         item = mi
         playedMs = 0
+        playingSince = if (player.isPlaying) SystemClock.elapsedRealtime() else 0L
         scrobbled = false
+        retries = 0
         startedAtSec = System.currentTimeMillis() / 1000
+        threshold?.cancel(); threshold = null
+        if (player.isPlaying) arm()
         val m = mi?.mediaMetadata ?: return
         scope.launch {
             lastFm.nowPlaying(m.artist?.toString().orEmpty(), m.title?.toString().orEmpty(), m.albumTitle?.toString(), durationSec(mi))
@@ -65,7 +85,7 @@ class Scrobbling(
         val mi = item ?: return
         val dur = durationSec(mi)
         if (scrobbled || dur < 30) return
-        if (playedMs < minOf(dur * 1000L / 2, 240_000L)) return
+        if (listenedMs() < minOf(dur * 1000L / 2, 240_000L) - 500L) return
         scrobbled = true
         val m = mi.mediaMetadata
         val started = startedAtSec

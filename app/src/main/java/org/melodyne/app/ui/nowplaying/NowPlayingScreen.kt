@@ -1,5 +1,6 @@
 package org.melodyne.app.ui.nowplaying
 
+import org.melodyne.app.ui.rememberStarted
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -164,7 +165,9 @@ private fun NowPlayingContent(conn: PlayerConnection, ps: PlayerUiState, onClose
     val live = remember { mutableIntStateOf(0) }
     val avg = remember { mutableIntStateOf(0) }
     val spark = remember { mutableStateOf<List<Int>>(emptyList()) }
-    LaunchedEffect(ps.isPlaying, ps.songId) {
+    val started by rememberStarted()
+    LaunchedEffect(ps.isPlaying, ps.songId, started) {
+        if (!started) return@LaunchedEffect                      // screen off or another app in front: nothing to update
         var n = 0
         while (true) {
             pos.longValue = conn.position(); dur.longValue = conn.duration()
