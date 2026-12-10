@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.11.3
+- Last.fm now requires a Pro subscription for anyone who holds an API key (from 1 December 2026); free keys have stopped working. Vina asks each user for their own key, so this adds ListenBrainz scrobbling, which is free and needs no API key, only the user token from your ListenBrainz profile. Settings > Accounts & sources > ListenBrainz: paste the token, Save and check, and every song that qualifies (half its length or four minutes) is recorded, with "now playing" shown while it plays. Plays are queued on the phone when you are offline and sent the next time a song qualifies. You can import your old Last.fm history into ListenBrainz on its website.
+- Last.fm keeps working for people who already have a key and Pro; the Settings text and its error message now say what changed instead of offering a "free key". Everything that used Last.fm for enrichment still falls back to searching the catalogue without a key.
+
 ## v0.11.2
 - About now shows the name and version once (the card's summary line hides while it is open). The "Stonecaper loves 1509" line is removed.
 - Background battery: every timer that woke the phone for no reason is gone.

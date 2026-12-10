@@ -10,7 +10,11 @@ import org.melodyne.app.ai.AiClient
 import org.melodyne.app.audio.CrossfadeCurve
 import org.melodyne.app.domain.Frugal
 import org.melodyne.app.domain.StorageText
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.melodyne.app.audio.EQ_BANDS
+import org.melodyne.app.data.listenbrainz.ListenBrainz
 import org.melodyne.app.audio.PlayMode
 import org.melodyne.app.audio.PlayModes
 import org.melodyne.app.audio.EQ_LABELS
@@ -397,5 +401,24 @@ class CoreTest {
         val fx = PlayModes.detail(PlaybackState(crossfade = true, crossfadeSec = 8, width = 0.25f), eqShaping = true)
         assertTrue(fx.contains("EQ") && fx.contains("volume normalised") && fx.contains("crossfade 8 s") && fx.contains("width +25%"))
         assertEquals("FRUGAL", PlayModes.label(PlayMode.FRUGAL)); assertEquals("Audiophile Mode", PlayModes.title(PlayMode.AUDIOPHILE))
+    }
+
+    // ---- ListenBrainz ----
+    @Test fun listenBrainzBodiesAreShapedLikeItsApiExpects() {
+        val l = ListenBrainz.listen("Artist", "Song", "Album", 215, 1_700_000_000L)
+        assertEquals(1_700_000_000L, l["listened_at"]!!.jsonPrimitive.content.toLong())
+        val md = l["track_metadata"]!!.jsonObject
+        assertEquals("Artist", md["artist_name"]!!.jsonPrimitive.content)
+        assertEquals("Song", md["track_name"]!!.jsonPrimitive.content)
+        assertEquals("Album", md["release_name"]!!.jsonPrimitive.content)
+        assertEquals("215000", md["additional_info"]!!.jsonObject["duration_ms"]!!.jsonPrimitive.content)
+        assertEquals("Vina", md["additional_info"]!!.jsonObject["media_player"]!!.jsonPrimitive.content)
+        val now = ListenBrainz.listen("A", "S", null, 0, null)                       // "now playing": no time, no album, no length
+        assertNull(now["listened_at"])
+        assertNull(now["track_metadata"]!!.jsonObject["release_name"])
+        assertNull(now["track_metadata"]!!.jsonObject["additional_info"]!!.jsonObject["duration_ms"])
+        val body = ListenBrainz.submission("single", listOf(l))
+        assertEquals("single", body["listen_type"]!!.jsonPrimitive.content)
+        assertEquals(1, body["payload"]!!.jsonArray.size)
     }
 }

@@ -118,7 +118,7 @@ class PlaybackService : MediaSessionService() {
         val s = MediaSession.Builder(this, player).setSessionActivity(openApp).build()
         session = s
         QualityMonitor(player) { q -> s.setSessionExtras(q.toBundle()); lastQuality = q.label(); scheduleWidget(player) }.attach()
-        Scrobbling(player, scope, ServiceLocator.lastFm).attach()
+        Scrobbling(player, scope, ServiceLocator.lastFm, ServiceLocator.listenBrainz).attach()
         // Keep the Now Playing home-screen widget in step with the player, but only while the screen is on.
         screenOn = getSystemService(android.os.PowerManager::class.java)?.isInteractive ?: true
         registerReceiver(screenReceiver, android.content.IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) })

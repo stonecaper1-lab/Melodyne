@@ -1,5 +1,6 @@
 package org.melodyne.app.ui.settings
 
+import org.melodyne.app.data.listenbrainz.ListenBrainz
 import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -33,6 +34,9 @@ data class SettingsUi(
     val aiTest: String? = null,
     val aiTesting: Boolean = false,
     val updateStatus: String = "",
+    val lbUser: String? = null,
+    val lbBusy: Boolean = false,
+    val lbStatus: String? = null,
 )
 
 class SettingsViewModel(
@@ -42,12 +46,13 @@ class SettingsViewModel(
     private val aiClient: AiClient,
     private val updates: UpdateChecker,
     private val prefs: SharedPreferences,
+    private val listenBrainz: ListenBrainz,
 ) : ViewModel() {
     private val _ui = MutableStateFlow(
         SettingsUi(
             lastFm.configured, lastFm.loggedInUser, host = hosts.custom().orEmpty(), ai = aiStore.load(), crash = CrashLog.last(prefs),
             lfKey = lastFm.savedKey, lfSecret = lastFm.savedSecret, lfBuiltIn = lastFm.hasBuiltInKey, lfStatus = lastFm.status.value,
-            updateStatus = updates.status.value,
+            updateStatus = updates.status.value, lbUser = listenBrainz.user,
         )
     )
     val ui = _ui.asStateFlow()
@@ -81,6 +86,21 @@ class SettingsViewModel(
     }
 
     fun logout() { lastFm.logout(); _ui.update { it.copy(lfUser = null, message = null) } }
+
+    /** Checks the ListenBrainz user token and, if it is good, starts sending plays there. */
+    fun connectListenBrainz(token: String) {
+        if (_ui.value.lbBusy) return
+        _ui.update { it.copy(lbBusy = true, lbStatus = null) }
+        viewModelScope.launch {
+            val r = listenBrainz.connect(token)
+            _ui.update {
+                if (r.isSuccess) it.copy(lbBusy = false, lbUser = r.getOrNull(), lbStatus = "Connected. Your plays are now sent to ListenBrainz.")
+                else it.copy(lbBusy = false, lbStatus = r.exceptionOrNull()?.message ?: "Could not reach ListenBrainz.")
+            }
+        }
+    }
+
+    fun disconnectListenBrainz() { listenBrainz.disconnect(); _ui.update { it.copy(lbUser = null, lbStatus = "Disconnected.") } }
 
     fun saveHost(url: String) {
         val ok = hosts.setCustom(url)
@@ -117,7 +137,7 @@ class SettingsViewModel(
             initializer {
                 SettingsViewModel(
                     ServiceLocator.lastFm, ServiceLocator.hosts, ServiceLocator.aiConfig, ServiceLocator.ai,
-                    ServiceLocator.updates, ServiceLocator.prefs,
+                    ServiceLocator.updates, ServiceLocator.prefs, ServiceLocator.listenBrainz,
                 )
             }
         }

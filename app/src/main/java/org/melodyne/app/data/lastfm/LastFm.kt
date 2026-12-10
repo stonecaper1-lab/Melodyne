@@ -114,7 +114,7 @@ class LastFmClient(
 
     private fun friendly(e: Throwable): String = when {
         e is LfError && e.code == 4 -> "Wrong username or password."
-        e is LfError && (e.code == 10 || e.code == 26) -> "Last.fm rejected the API key. Check the key and secret above."
+        e is LfError && (e.code == 10 || e.code == 26) -> "Last.fm rejected the API key. Since 1 December 2026 a key only works while its owner has Last.fm Pro. ListenBrainz scrobbles for free."
         e is LfError && e.code == 9 -> "Your Last.fm session expired. Sign in again."
         e is LfError && (e.code == 11 || e.code == 16 || e.code == 29) -> "Last.fm is busy right now. Will retry."
         e is LfError -> "Last.fm: ${e.message}"

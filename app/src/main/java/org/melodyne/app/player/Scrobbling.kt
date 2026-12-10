@@ -1,5 +1,6 @@
 package org.melodyne.app.player
 
+import org.melodyne.app.data.listenbrainz.ListenBrainz
 import android.os.SystemClock
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -17,6 +18,7 @@ class Scrobbling(
     private val player: Player,
     private val scope: CoroutineScope,
     private val lastFm: LastFmClient,
+    private val listenBrainz: ListenBrainz,
 ) {
     private var item: MediaItem? = null
     private var startedAtSec = 0L
@@ -79,6 +81,9 @@ class Scrobbling(
         scope.launch {
             lastFm.nowPlaying(m.artist?.toString().orEmpty(), m.title?.toString().orEmpty(), m.albumTitle?.toString(), durationSec(mi))
         }
+        scope.launch {
+            listenBrainz.playingNow(m.artist?.toString().orEmpty(), m.title?.toString().orEmpty(), m.albumTitle?.toString(), durationSec(mi))
+        }
     }
 
     private fun maybeScrobble() {
@@ -91,6 +96,9 @@ class Scrobbling(
         val started = startedAtSec
         scope.launch {
             lastFm.scrobble(m.artist?.toString().orEmpty(), m.title?.toString().orEmpty(), m.albumTitle?.toString(), started, dur)
+        }
+        scope.launch {
+            listenBrainz.scrobble(m.artist?.toString().orEmpty(), m.title?.toString().orEmpty(), m.albumTitle?.toString(), started, dur)
         }
     }
 }

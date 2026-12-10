@@ -57,6 +57,7 @@ object ServiceLocator {
     val json = Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true }
     val prefs by lazy { app.getSharedPreferences("melodyne", Context.MODE_PRIVATE) }
 
+    val listenBrainz by lazy { org.melodyne.app.data.listenbrainz.ListenBrainz(http, prefs) }
     val http: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)

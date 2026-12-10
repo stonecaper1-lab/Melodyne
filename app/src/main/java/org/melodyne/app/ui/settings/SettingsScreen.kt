@@ -90,6 +90,7 @@ fun SettingsScreen() {
     var host by remember(s.host) { mutableStateOf(s.host) }
     var lfKey by remember(s.lfKey) { mutableStateOf(s.lfKey) }
     var lfSecret by remember(s.lfSecret) { mutableStateOf(s.lfSecret) }
+    var lbToken by remember { mutableStateOf("") }
     var aiUrl by remember(s.ai) { mutableStateOf(s.ai.baseUrl) }
     var aiKey by remember(s.ai) { mutableStateOf(s.ai.apiKey) }
     var aiModel by remember(s.ai) { mutableStateOf(s.ai.model) }
@@ -120,7 +121,8 @@ fun SettingsScreen() {
         else -> if (pb.frugal) "auto (active now)" else "auto (waiting)"
     } + " · cache " + if (clearOnExit) "clears on exit" else "kept"
     val lookSummary = "${Skins.byId(pb.skin).name} skin · glow ${if (pb.glow) "on" else "off"}"
-    val lastFmSummary = s.lfUser?.let { "Signed in as $it" } ?: if (s.lfConfigured) "Key saved, not signed in" else "Not set up"
+    val lastFmSummary = s.lfUser?.let { "Signed in as $it" } ?: if (s.lfConfigured) "Key saved, not signed in" else "Needs a key from a Pro account"
+    val lbSummary = s.lbUser?.let { "Scrobbling as $it" } ?: "Free, no key needed"
     val aiSummary = if (s.ai.apiKey.isNotBlank() && s.ai.model.isNotBlank()) s.ai.model else "Not set up"
     val hostSummary = s.host.ifBlank { "Built-in source" }
     val updatesSummary = update?.let { "Version ${it.version} is available" } ?: s.updateStatus.ifBlank { "Version ${BuildConfig.VERSION_NAME}" }
@@ -309,10 +311,26 @@ fun SettingsScreen() {
 
         // ------------------------------------------------------------------ ACCOUNTS & SOURCES
         GroupLabel("ACCOUNTS & SOURCES")
+        Section("ListenBrainz", lbSummary) {
+            Txt(
+                "Free, open-source scrobbling with no API key. Copy your user token from your ListenBrainz profile settings, paste it here, " +
+                    "and every song you play is recorded to your profile. You can import your Last.fm history into ListenBrainz on their site.",
+                size = 13.sp, color = Amoled.Muted, maxLines = 6,
+            )
+            Pill("Open ListenBrainz settings", filled = false) { uriHandler.openUri("https://listenbrainz.org/settings/") }
+            if (s.lbUser == null) {
+                Field(lbToken, { lbToken = it }, "User token", password = true)
+                Pill(if (s.lbBusy) "Checking…" else "Save and check") { if (!s.lbBusy) vm.connectListenBrainz(lbToken) }
+            } else {
+                Chip("Scrobbling as ${s.lbUser}", true) {}
+                Pill("Disconnect", filled = false, onClick = vm::disconnectListenBrainz)
+            }
+            s.lbStatus?.let { Txt(it, size = 12.sp, color = LocalAccent.current, maxLines = 3) }
+        }
         Section("Last.fm", lastFmSummary) {
             if (s.lfUser == null) {
                 Txt(
-                    "1. Get a free API key from Last.fm (any app name works).\n2. Paste the key and secret here.\n3. Sign in with your Last.fm account.",
+                    "Since 1 December 2026, a Last.fm API key only works while the account that owns it has Last.fm Pro. If you already have a key and Pro, enter it below. If not, ListenBrainz (above) scrobbles for free.",
                     size = 13.sp, color = Amoled.Muted, maxLines = 6,
                 )
                 Pill("Get API key", filled = false) { uriHandler.openUri("https://www.last.fm/api/account/create") }
